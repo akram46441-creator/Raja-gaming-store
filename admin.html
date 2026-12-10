@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin | Raja G PUBG Store</title>
+<style>
+:root{--bg:#04050d;--panel:#0a1230;--line:#1c3a6e;--amber:#3ba9ff;--orange:#8a4dff;--ink:#fff;--muted:#8fa8d0;--ok:#7fd9a0;--err:#ff9a8a}
+*{margin:0;padding:0;box-sizing:border-box}
+html{color-scheme:dark}
+body{background:radial-gradient(800px 380px at 10% -60px,rgba(59,130,246,.28),transparent 70%) no-repeat,var(--bg);color:#ece6cf;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:20px}
+.w{max-width:780px;margin:0 auto}
+h1{font-size:30px;margin-bottom:6px;color:var(--amber)}
+h2{font-size:21px;margin-bottom:10px}
+p{color:var(--muted);margin-bottom:10px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px;margin-bottom:16px}
+label{display:block;font-weight:600;margin:12px 0 5px}
+input,select,textarea{width:100%;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:4px;color:inherit;font:inherit}
+textarea{min-height:96px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{padding:12px 18px;border:0;border-radius:4px;font:inherit;font-weight:700;cursor:pointer;background:linear-gradient(135deg,var(--amber),var(--orange));color:var(--ink);transition:transform .15s}
+button:active{transform:scale(.96)}
+button.s{background:transparent;color:var(--amber);box-shadow:inset 0 0 0 2px var(--amber)}
+button.d{background:transparent;color:var(--err);box-shadow:inset 0 0 0 2px var(--err)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+.row b{color:var(--amber)}.row small{display:block;color:var(--muted)}
+.bt{display:flex;gap:8px;flex-wrap:wrap}.bt button{padding:8px 12px;font-size:15px}
+.pics{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.pic{position:relative;width:76px;height:76px}
+.pic img{width:100%;height:100%;object-fit:cover;border-radius:4px}
+.pic button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;padding:0;border-radius:50%;background:var(--err);color:var(--ink)}
+#msg,#lm{min-height:1.5em;font-weight:600}.ok{color:var(--ok)}.err{color:var(--err)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+[hidden]{display:none!important}
+@media(max-width:560px){.g{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="w">
+
+<form id="login" class="box">
+  <h1>Admin</h1>
+  <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+  <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+  <p></p><button id="go" type="submit">Login</button>
+  <p id="lm" class="err" role="status"></p>
+</form>
+
+<div id="app" hidden>
+  <h1>Raja G PUBG Store, Admin</h1>
+  <div class="box">
+    <div class="bt" style="justify-content:space-between;margin-bottom:10px"><h2>Accounts</h2><button class="s" id="out">Logout</button></div>
+    <div id="list"></div>
+    <p id="msg" role="status" style="margin-top:10px"></p>
+  </div>
+
+  <form id="f" class="box">
+    <h2 id="ft">Naya account</h2>
+    <div class="g">
+      <div><label for="id">ID</label><input id="id" required pattern="[A-Za-z0-9\-]+"></div>
+      <div><label for="price">Qeemat (Rs)</label><input id="price" type="number" min="0" required></div>
+    </div>
+    <label for="title">Title</label><input id="title" required>
+    <div class="g">
+      <div><label for="tier">Tier</label><input id="tier" list="tiers" required><datalist id="tiers"><option>Conqueror<option>Ace<option>Crown<option>Diamond<option>Platinum<option>Gold</datalist></div>
+      <div><label for="st">Status</label><select id="st"><option value="available">Available</option><option value="sold">Sold</option></select></div>
+    </div>
+    <label for="sp">Tafseel (har line mein ek, jaise Level: 70)</label><textarea id="sp"></textarea>
+    <label for="nt">Note</label><input id="nt">
+    <label for="ph">Photos (zyada se zyada 6)</label>
+    <div class="pics" id="pics"></div>
+    <input id="ph" type="file" accept="image/*" multiple>
+    <p></p><div class="bt"><button type="submit" id="sv">Account save karein</button><button type="button" class="s" id="nw">Naya form</button></div>
+  </form>
+</div>
+</div>
+
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let list = [], editing = null, pics = [], fails = 0;
+const say = (el, t, ok) => { el.textContent = t; el.className = ok ? "ok" : "err"; };
+const tok = () => { try { const s = JSON.parse(sessionStorage.getItem("rg_admin") || "null"); return s && s.exp > Date.now() ? s.t : null; } catch (e) { return null; } };
+const A = (extra) => ({apikey: KEY, Authorization: "Bearer " + (tok() || KEY), ...extra});
+const J = {"Content-Type": "application/json"};
+
+function show() { const on = !!tok(); $("login").hidden = on; $("app").hidden = !on; if (on) load(); }
+function logout() { sessionStorage.removeItem("rg_admin"); show(); }
+
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await fetch(SB + "/auth/v1/token?grant_type=password", {method: "POST", headers: {apikey: KEY, ...J}, body: JSON.stringify({email: $("em").value.trim(), password: $("pw").value})});
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    sessionStorage.setItem("rg_admin", JSON.stringify({t: d.access_token, exp: Date.now() + (d.expires_in - 60) * 1000}));
+    $("pw").value = ""; fails = 0; $("lm").textContent = ""; show();
+  } catch (x) {
+    fails++; $("go").disabled = true; setTimeout(() => $("go").disabled = false, Math.min(fails * 2, 30) * 1000);
+    say($("lm"), "Email ya password ghalat hai. Thora intezar karke dobara koshish karein.");
+  }
+};
+$("out").onclick = logout;
+
+async function api(path, opt) {
+  const r = await fetch(SB + path, opt);
+  if (r.ok) { const t = await r.text(); return t ? JSON.parse(t) : null; }
+  let b = {}; try { b = await r.json(); } catch (e) {}
+  if (r.status === 401 && /jwt/i.test(b.message || "")) { logout(); throw new Error("Login khatam ho gaya. Dobara login karein."); }
+  if (b.code === "42501") throw new Error("Database ki ijazat (GRANT) missing hai. SQL Editor mein grant wali query chalayein.");
+  throw new Error("Masla (" + r.status + "): " + (b.message || b.error_description || b.error || "pata nahi"));
+}
+async function load() {
+  try { list = await api("/rest/v1/accounts?select=*&order=created_at.desc", {headers: A()}); draw(); resetForm(); }
+  catch (e) { say($("msg"), e.message); }
+}
+function nextId() {
+  const n = list.map(a => parseInt(String(a.id).replace(/\D/g, ""), 10) || 0);
+  return "RG-" + String(Math.max(0, ...n) + 1).padStart(3, "0");
+}
+function draw() {
+  const L = $("list"); L.textContent = "";
+  if (!list.length) { const p = document.createElement("p"); p.textContent = "Abhi koi account nahi. Neeche se pehla account daalein."; L.append(p); return; }
+  list.forEach(a => {
+    const r = document.createElement("div"); r.className = "row";
+    const t = document.createElement("span"), b = document.createElement("b"), sm = document.createElement("small");
+    b.textContent = a.id; sm.textContent = "Rs " + a.price + (a.status === "sold" ? " (SOLD)" : "") + ", views " + a.views + ", likes " + a.likes + ", rating " + (a.rating_count ? (a.rating_sum / a.rating_count).toFixed(1) : "-") + " (" + a.rating_count + ")";
+    t.append(b, " " + a.title, sm);
+    const bt = document.createElement("div"); bt.className = "bt";
+    const mk = (txt, cls, fn) => { const x = document.createElement("button"); x.type = "button"; x.textContent = txt; x.className = cls; x.onclick = fn; bt.append(x); };
+    mk("Edit", "s", () => edit(a));
+    mk(a.status === "sold" ? "Available karein" : "Sold karein", "s", async () => {
+      try { await api("/rest/v1/accounts?id=eq." + encodeURIComponent(a.id), {method: "PATCH", headers: A({...J, Prefer: "return=minimal"}), body: JSON.stringify({status: a.status === "sold" ? "available" : "sold"})}); load(); } catch (e) { say($("msg"), e.message); }
+    });
+    mk("Hataein", "d", async () => {
+      if (!confirm(a.id + " hamesha ke liye hata dein?")) return;
+      try { await api("/rest/v1/accounts?id=eq." + encodeURIComponent(a.id), {method: "DELETE", headers: A()}); say($("msg"), a.id + " hata diya.", true); load(); } catch (e) { say($("msg"), e.message); }
+    });
+    r.append(t, bt); L.append(r);
+  });
+}
+function drawPics() {
+  const P = $("pics"); P.textContent = "";
+  pics.forEach((u, i) => {
+    const d = document.createElement("div"); d.className = "pic";
+    const im = document.createElement("img"); im.src = u; im.alt = "Photo " + (i + 1);
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Photo hataein");
+    x.onclick = () => { pics.splice(i, 1); drawPics(); };
+    d.append(im, x); P.append(d);
+  });
+}
+function resetForm() { editing = null; pics = []; $("f").reset(); $("id").value = nextId(); $("id").readOnly = false; $("ft").textContent = "Naya account"; drawPics(); }
+function edit(a) {
+  editing = a.id; pics = [...(a.photos || [])]; $("ft").textContent = a.id + " theek karein";
+  $("id").value = a.id; $("id").readOnly = true; $("price").value = a.price; $("title").value = a.title; $("tier").value = a.tier;
+  $("st").value = a.status; $("nt").value = a.note || "";
+  $("sp").value = Object.entries(a.specs || {}).map(([k, v]) => k + ": " + v).join("\n");
+  drawPics(); window.scrollTo({top: $("f").offsetTop, behavior: "smooth"});
+}
+const shrink = f => new Promise((res, rej) => {
+  const i = new Image(), u = URL.createObjectURL(f);
+  i.onload = () => { const k = Math.min(1, 1280 / Math.max(i.width, i.height)), c = document.createElement("canvas"); c.width = i.width * k; c.height = i.height * k; c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(), "image/jpeg", .82); };
+  i.onerror = rej; i.src = u;
+});
+$("nw").onclick = resetForm;
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const id = $("id").value.trim(), files = [...$("ph").files], specs = {};
+  if (editing === null && list.some(a => a.id === id)) return say($("msg"), "Yeh ID pehle se maujood hai.");
+  if (pics.length + files.length > 6) return say($("msg"), "Zyada se zyada 6 photos. Pehle kuch photos hata dein.");
+  $("sp").value.split("\n").forEach(l => { const k = l.indexOf(":"); if (k > 0 && l.slice(k + 1).trim()) specs[l.slice(0, k).trim()] = l.slice(k + 1).trim(); });
+  $("sv").disabled = true; say($("msg"), "Save ho raha hai, photos upload ho rahi hain...", true);
+  try {
+    const urls = [...pics];
+    for (const [n, f] of files.entries()) {
+      const path = id + "/" + Date.now() + "-" + n + ".jpg";
+      await api("/storage/v1/object/photos/" + path, {method: "POST", headers: A({"Content-Type": "image/jpeg"}), body: await shrink(f)});
+      urls.push(SB + "/storage/v1/object/public/photos/" + path);
+    }
+    const row = {id, title: $("title").value.trim(), tier: $("tier").value.trim(), price: +$("price").value, status: $("st").value, photos: urls, specs, note: $("nt").value.trim()};
+    await api("/rest/v1/accounts?on_conflict=id", {method: "POST", headers: A({...J, Prefer: "resolution=merge-duplicates,return=minimal"}), body: JSON.stringify(row)});
+    say($("msg"), id + " save ho gaya. Store par abhi nazar aayega.", true); $("ph").value = ""; await load();
+  } catch (x) { say($("msg"), x.message || "Save nahi ho saka."); }
+  $("sv").disabled = false;
+};
+show();
+</script>
+</body>
+</html>
